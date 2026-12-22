@@ -9,3 +9,4 @@ Thumbs.db
 !.env.example
 data/
 assets/live.enc.json
+*.apk

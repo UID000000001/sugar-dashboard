@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="sugar_dark_bg">#0B0813</color>
+    <color name="sugar_light_bg">#FBF7FF</color>
+    <color name="sugar_pink">#FF9EC7</color>
+    <color name="sugar_lilac">#BDA7FF</color>
+    <color name="sugar_mint">#8FE3D5</color>
+    <color name="sugar_gold">#FFD08A</color>
+</resources>
