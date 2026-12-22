@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Faithful Sugar Life sparkle star from assets/favicon.svg scaled into 66dp safe zone -->
+    <path android:pathData="M54,32.5 L59.1,46.2 L72.8,51.3 L59.1,56.4 L54,70.1 L48.9,56.4 L35.2,51.3 L48.9,46.2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="35.2"
+                android:startY="32.5"
+                android:endX="72.8"
+                android:endY="70.1"
+                android:startColor="#FF9EC7"
+                android:endColor="#BDA7FF" />
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M69.5,69.0m-4.4,0a4.4,4.4 0,1 1,8.8 0a4.4,4.4 0,1 1,-8.8 0"
+        android:fillColor="#FFD08A"
+        android:fillAlpha="0.92" />
+</vector>
