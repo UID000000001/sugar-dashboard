@@ -19,16 +19,19 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    val releaseKeystorePath = System.getenv("SUGAR_KEYSTORE_PATH")
+    val releaseKeystorePath = System.getenv("SUGAR_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
         ?: rootProject.file("sugar-release.jks").takeIf { it.exists() }?.absolutePath
 
     signingConfigs {
         if (releaseKeystorePath != null && File(releaseKeystorePath).exists()) {
             create("release") {
                 storeFile = File(releaseKeystorePath)
-                storePassword = System.getenv("SUGAR_KEYSTORE_PASSWORD") ?: "sugar-dashboard-release"
-                keyAlias = System.getenv("SUGAR_KEY_ALIAS") ?: "sugar"
-                keyPassword = System.getenv("SUGAR_KEY_PASSWORD") ?: "sugar-dashboard-release"
+                storePassword = System.getenv("SUGAR_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
+                    ?: "sugar-dashboard-release"
+                keyAlias = System.getenv("SUGAR_KEY_ALIAS")?.takeIf { it.isNotBlank() }
+                    ?: "sugar"
+                keyPassword = System.getenv("SUGAR_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+                    ?: "sugar-dashboard-release"
             }
         }
     }
