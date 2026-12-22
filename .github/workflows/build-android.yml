@@ -2,6 +2,12 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional tag (e.g. v1.0.0) to publish a GitHub Release with the signed APK"
+        required: false
+        default: ""
+        type: string
   push:
     branches: [main]
     paths:
@@ -11,6 +17,9 @@ on:
       - "js/**"
       - "assets/**"
       - ".github/workflows/build-android.yml"
+
+permissions:
+  contents: write
 
 jobs:
   build-apk:
@@ -37,12 +46,24 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Decode release keystore (optional)
-        if: ${{ secrets.SUGAR_KEYSTORE_BASE64 != '' }}
+      - name: Prepare release signing keystore
         env:
           SUGAR_KEYSTORE_BASE64: ${{ secrets.SUGAR_KEYSTORE_BASE64 }}
+          SUGAR_KEYSTORE_PASSWORD: ${{ secrets.SUGAR_KEYSTORE_PASSWORD }}
+          SUGAR_KEY_ALIAS: ${{ secrets.SUGAR_KEY_ALIAS }}
+          SUGAR_KEY_PASSWORD: ${{ secrets.SUGAR_KEY_PASSWORD }}
         run: |
-          echo "$SUGAR_KEYSTORE_BASE64" | base64 --decode > android/sugar-release.jks
+          if [ -n "$SUGAR_KEYSTORE_BASE64" ]; then
+            echo "$SUGAR_KEYSTORE_BASE64" | base64 --decode > android/sugar-release.jks
+          else
+            keytool -genkeypair -noprompt \
+              -keystore android/sugar-release.jks \
+              -storepass "${SUGAR_KEYSTORE_PASSWORD:-sugar-dashboard-release}" \
+              -keypass "${SUGAR_KEY_PASSWORD:-sugar-dashboard-release}" \
+              -alias "${SUGAR_KEY_ALIAS:-sugar}" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Sugar Dashboard, OU=Mobile, O=Soki Sugar Life, L=Shanghai, ST=Shanghai, C=CN"
+          fi
 
       - name: Run unit tests and build APK
         working-directory: android
@@ -52,12 +73,50 @@ jobs:
           SUGAR_KEY_PASSWORD: ${{ secrets.SUGAR_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleDebug assembleRelease
+          ./gradlew testDebugUnitTest assembleDebug assembleRelease --no-daemon
+
+      - name: Prepare named APK files
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          TAG="${RELEASE_TAG:-v1.0.0}"
+          mkdir -p dist-apk
+          cp android/app/build/outputs/apk/release/app-release.apk "dist-apk/SugarLife-${TAG}.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "dist-apk/SugarLife-${TAG}-debug.apk"
+          ls -lh dist-apk/
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
           name: sugar-dashboard-android-apk
-          path: |
-            android/app/build/outputs/apk/debug/*.apk
-            android/app/build/outputs/apk/release/*.apk
+          path: dist-apk/*.apk
+
+      - name: Publish GitHub Release
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          APK_FILE="dist-apk/SugarLife-${RELEASE_TAG}.apk"
+          NOTES_FILE="dist-apk/release-notes.md"
+          cat <<'EOF' > "$NOTES_FILE"
+          ## Sugar Life · Android 客户端
+
+          直接下载下方 signed Release APK 安装到 Android 设备（支持 Android 7.0+ / API 24–35）。
+
+          ### 主要特性
+          - **离线秒开**：完整内置玻璃质感仪表盘与 `Outfit` 字体，免去外部字体阻塞。
+          - **实时加密数据 + 离线缓存**：默认拉取 `https://uid000000001.github.io/sugar-dashboard/assets/live.enc.json`，支持自定义数据源地址与断网缓存回退。
+          - **本机加密记住口令**：基于 Android Keystore（AES-256-GCM）安全保存解锁口令，支持一键锁定并清除。
+          - **原生本机电量自动上报**：无需额外权限，通过 WorkManager 每 30 分钟后台自动 dispatch 同步电量与充电状态（替代 Tasker）。
+          - **沉浸式体验**：边缘全屏安全区适配、深浅主题状态栏联动、下拉刷新、原生多选壁纸导入、自适应图标与启动屏。
+          EOF
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$APK_FILE" --clobber
+          else
+            gh release create "$RELEASE_TAG" "$APK_FILE" \
+              --target main \
+              --title "Sugar Life Android ${RELEASE_TAG}" \
+              --notes-file "$NOTES_FILE"
+          fi
